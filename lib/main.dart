@@ -22,6 +22,6 @@ class SmartAccountingApp extends StatelessWidget {
     debugShowCheckedModeBanner:false,
     title:'المحاسب الذكي',
     theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff176b63))),
-    home:const MainShell(),
+    home: MainShell(),
   );
 }
