@@ -114,7 +114,7 @@ class _AccountsPageState extends State<AccountsPage>{
     const Divider(height:28),
     Row(children:[const Expanded(child:Text('العملات وأسعار الصرف',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),IconButton(onPressed:addCurrency,icon:const Icon(Icons.add_circle))]),
     ...currencies.map((c)=>ListTile(leading:const Icon(Icons.currency_exchange),title:Text('${c['code']} - ${c['name']}'),trailing:Text('${c['rate_to_base']}'))),
-    const Padding(padding:EdgeInsets.only(top:8),child:Text('ملاحظة: العملة الأساسية الحالية YER، وسعر الصرف يعبّر عن عدد وحدات العملة الأساسية لكل وحدة من العملة المحددة.',style:TextStyle(fontSize:12,color:Colors.grey))),
+    const Padding(padding:EdgeInsets.only(top:8),child:Text('ملاحظة: العملة الأساسية الحالية YER، وسعر الصرف يعبّر عن عدد وحدات العملة الأخرى مقابل الريال اليمني الواحد.',style:TextStyle(fontSize:12,color:Colors.grey))),
   ]);
 }
 
@@ -151,22 +151,38 @@ class _NewVoucherPageState extends State<NewVoucherPage>{
   Future<void> load() async {accounts=await AppDb.instance.accounts();currencies=await AppDb.instance.currencies();if(mounted)setState((){if(accounts.length>=2){debit=accounts[0]['id'] as int;credit=accounts[1]['id'] as int;}if(currencies.isNotEmpty){currency=currencies.first['code'] as String;rate=(currencies.first['rate_to_base'] as num).toDouble();}});}
   Future<void> save() async {
     final value=double.tryParse(amount.text);
-    if(desc.text.trim().isEmpty||value==null||value<=0||debit==null||credit==null||debit==credit){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أكمل البيانات وتأكد أن الحسابين مختلفان')));return;}
+    if(desc.text.trim().isEmpty||value==null||value<=0||debit==null||credit==null||debit==credit){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أكمل البيانات والحسابات بشكل صحيح')));return;}
     setState(()=>busy=true);
     try{await AppDb.instance.addVoucher(date:DateTime.now().toIso8601String().substring(0,10),description:desc.text.trim(),currency:currency,amount:value,rate:rate,debitAccount:debit!,creditAccount:credit!,reference:reference.text.trim());if(mounted)Navigator.pop(context);}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الحفظ: $e')));}
     if(mounted)setState(()=>busy=false);
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إنشاء قيد يومية')),body:accounts.length<2?const Center(child:Text('أضف حسابين على الأقل قبل إنشاء القيود')):ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إنشاء قيد يومية')),body:accounts.length<2?const Center(child:Text('أضف حسابين على الأقل قبل إنشاء القيد')):ListView(padding:const EdgeInsets.all(16),children:[
     TextField(controller:desc,decoration:const InputDecoration(labelText:'بيان القيد')),
     TextField(controller:reference,decoration:const InputDecoration(labelText:'رقم مرجعي (اختياري)')),
     TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ')),
-    DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'العملة'),items:currencies.map((c)=>DropdownMenuItem(value:c['code'] as String,child:Text('${c['code']} - ${c['name']}'))).toList(),onChanged:(v){if(v!=null){final c=currencies.firstWhere((x)=>x['code']==v);setState(()=>currency=v;rate=(c['rate_to_base'] as num).toDouble());}}),
+    DropdownButtonFormField<String>(
+      value:currency,
+      decoration:const InputDecoration(labelText:'العملة'),
+      items:currencies.map((c)=>DropdownMenuItem<String>(
+        value:c['code'] as String,
+        child:Text('${c['code']} - ${c['name']}'),
+      )).toList(),
+      onChanged:(v){
+        if(v!=null){
+          final c=currencies.firstWhere((x)=>x['code']==v);
+          setState((){
+            currency=v;
+            rate=(c['rate_to_base'] as num).toDouble();
+          });
+        }
+      },
+    ),
     TextFormField(initialValue:rate.toString(),keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الصرف إلى العملة الأساسية'),onChanged:(v){rate=double.tryParse(v)??1;}),
     DropdownButtonFormField<int>(value:debit,decoration:const InputDecoration(labelText:'الحساب المدين'),items:accounts.map((a)=>DropdownMenuItem(value:a['id'] as int,child:Text('${a['code']} - ${a['name']}'))).toList(),onChanged:(v)=>setState(()=>debit=v)),
     DropdownButtonFormField<int>(value:credit,decoration:const InputDecoration(labelText:'الحساب الدائن'),items:accounts.map((a)=>DropdownMenuItem(value:a['id'] as int,child:Text('${a['code']} - ${a['name']}'))).toList(),onChanged:(v)=>setState(()=>credit=v)),
     const SizedBox(height:16),FilledButton.icon(onPressed:busy?null:save,icon:const Icon(Icons.save),label:Text(busy?'جارٍ الحفظ':'حفظ القيد المتوازن')),
-    const Padding(padding:EdgeInsets.only(top:12),child:Text('ينشئ التطبيق طرفاً مديناً وطرفاً دائناً بالقيمة الأساسية نفسها لضمان توازن الميزان.',style:TextStyle(fontSize:12,color:Colors.grey))),
+    const Padding(padding:EdgeInsets.only(top:12),child:Text('ينشئ التطبيق طرفاً مديناً وطرفاً دائناً بالقيمة الأساسية نفسها لضمان التوازن المحاسبي.',style:TextStyle(fontSize:12,color:Colors.grey))),
   ]));
 }
 
@@ -205,13 +221,13 @@ class _SettingsPageState extends State<SettingsPage>{
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
     const Text('الإعدادات والأدوات',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
     const SizedBox(height:12),
-    Card(child:ListTile(leading:const Icon(Icons.backup),title:const Text('إنشاء نسخة احتياطية'),subtitle:const Text('نسخ قاعدة البيانات المحلية ومشاركتها كملف آمن'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(true))),
-    Card(child:ListTile(leading:const Icon(Icons.table_view),title:const Text('تصدير ميزان المراجعة CSV'),subtitle:const Text('ملف يمكن فتحه في Excel وبرامج المحاسبة'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(false))),
+    Card(child:ListTile(leading:const Icon(Icons.backup),title:const Text('إنشاء نسخة احتياطية'),subtitle:const Text('نسخ قاعدة البيانات المحلية ومشاركتها كملف'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(true))),
+    Card(child:ListTile(leading:const Icon(Icons.table_view),title:const Text('تصدير ميزان المراجعة CSV'),subtitle:const Text('ملف يمكن فتحه في Excel وبرامج الجداول'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(false))),
     if(busy)const Padding(padding:EdgeInsets.all(20),child:Center(child:CircularProgressIndicator())),
     const SizedBox(height:20),
     const Text('معلومات النسخة',style:TextStyle(fontWeight:FontWeight.bold)),
     const Text('الإصدار 0.2.0 • قاعدة بيانات محلية • العمل دون إنترنت'),
     const SizedBox(height:12),
-    const Text('تنبيه: احتفظ بنسخ احتياطية في مكان آمن. هذه نسخة تطويرية أولية ويجب اختبارها ومراجعتها قبل الاستخدام المهني.',style:TextStyle(color:Colors.grey)),
+    const Text('تنبيه: احتفظ بنسخ احتياطية في مكان آمن. هذه نسخة تطويرية أولية ويجب اختبارها ومراجعتها قبل الاعتماد عليها في المحاسبة الحقيقية.',style:TextStyle(fontSize:12,color:Colors.grey)),
   ]);
 }
