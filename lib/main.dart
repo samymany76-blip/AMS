@@ -66,7 +66,7 @@ class _DashboardPageState extends State<DashboardPage>{
     if(recent.isEmpty) const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('لا توجد قيود مسجلة بعد'))),
   ]));
 }
-Widget _metric(String title,Object value,Color color)=>SizedBox(width:155,child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title),const SizedBox(height:8),Text(_n(value),style:TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:color))]))));
+Widget _metric(String title,Object value,Color color)=>SizedBox(width:155,child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title),const SizedBox(height:6),Text(_n(value),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:Colors.black87))]))));
 String _n(Object? v)=>NumberFormat('#,##0.##','en').format(v is num?v:0);
 
 class AccountsPage extends StatefulWidget {const AccountsPage({super.key});@override State<AccountsPage> createState()=>_AccountsPageState();}
@@ -126,7 +126,18 @@ class _VouchersPageState extends State<VouchersPage>{
   Future<void> create() async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>const NewVoucherPage()));await load();}
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(12),children:[
     Row(children:[const Expanded(child:Text('القيود اليومية',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold))),FilledButton.icon(onPressed:create,icon:const Icon(Icons.add),label:const Text('قيد جديد'))]),
-    ...rows.map((e)=>Card(child:ListTile(leading:const Icon(Icons.receipt_long),title:Text('${e['description']}'),subtitle:Text('قيد رقم ${e['id']} • ${e['entry_date']}'),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(_n(e['debit_total'])),const Text('قيمة القيد',style:TextStyle(fontSize:10))]))),
+    ...rows.map((e)=>Card(child:ListTile(
+      leading:const Icon(Icons.receipt_long),
+      title:Text('${e['description']}'),
+      subtitle:Text('قيد رقم ${e['id']} • ${e['entry_date']}'),
+      trailing:Column(
+        mainAxisAlignment:MainAxisAlignment.center,
+        children:[
+          Text(_n(e['debit_total'])),
+          const Text('قيمة القيد',style:TextStyle(fontSize:10)),
+        ],
+      ),
+    ))),
     if(rows.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('لا توجد قيود'))),
   ]);
 }
@@ -150,12 +161,12 @@ class _NewVoucherPageState extends State<NewVoucherPage>{
     TextField(controller:desc,decoration:const InputDecoration(labelText:'بيان القيد')),
     TextField(controller:reference,decoration:const InputDecoration(labelText:'رقم مرجعي (اختياري)')),
     TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ')),
-    DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'العملة'),items:currencies.map((c)=>DropdownMenuItem(value:c['code'] as String,child:Text('${c['code']} - ${c['name']}'))).toList(),onChanged:(v)=>setState((){currency=v!;rate=(currencies.firstWhere((c)=>c['code']==v)['rate_to_base'] as num).toDouble();})),
-    TextFormField(initialValue:rate.toString(),keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الصرف إلى العملة الأساسية'),onChanged:(v)=>rate=double.tryParse(v)??rate),
+    DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'العملة'),items:currencies.map((c)=>DropdownMenuItem(value:c['code'] as String,child:Text('${c['code']} - ${c['name']}'))).toList(),onChanged:(v){if(v!=null){final c=currencies.firstWhere((x)=>x['code']==v);setState(()=>currency=v;rate=(c['rate_to_base'] as num).toDouble());}}),
+    TextFormField(initialValue:rate.toString(),keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الصرف إلى العملة الأساسية'),onChanged:(v){rate=double.tryParse(v)??1;}),
     DropdownButtonFormField<int>(value:debit,decoration:const InputDecoration(labelText:'الحساب المدين'),items:accounts.map((a)=>DropdownMenuItem(value:a['id'] as int,child:Text('${a['code']} - ${a['name']}'))).toList(),onChanged:(v)=>setState(()=>debit=v)),
     DropdownButtonFormField<int>(value:credit,decoration:const InputDecoration(labelText:'الحساب الدائن'),items:accounts.map((a)=>DropdownMenuItem(value:a['id'] as int,child:Text('${a['code']} - ${a['name']}'))).toList(),onChanged:(v)=>setState(()=>credit=v)),
     const SizedBox(height:16),FilledButton.icon(onPressed:busy?null:save,icon:const Icon(Icons.save),label:Text(busy?'جارٍ الحفظ':'حفظ القيد المتوازن')),
-    const Padding(padding:EdgeInsets.only(top:12),child:Text('ينشئ التطبيق طرفاً مديناً وطرفاً دائناً بالقيمة الأساسية نفسها لضمان توازن القيد.',style:TextStyle(color:Colors.grey,fontSize:12))),
+    const Padding(padding:EdgeInsets.only(top:12),child:Text('ينشئ التطبيق طرفاً مديناً وطرفاً دائناً بالقيمة الأساسية نفسها لضمان توازن الميزان.',style:TextStyle(fontSize:12,color:Colors.grey))),
   ]));
 }
 
