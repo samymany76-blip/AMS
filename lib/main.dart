@@ -80,16 +80,32 @@ class _AccountsPageState extends State<AccountsPage>{
       TextField(controller:code,decoration:const InputDecoration(labelText:'رمز الحساب')),
       TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الحساب')),
       DropdownButton<String>(value:type,isExpanded:true,items:['أصل','التزام','حقوق ملكية','إيراد','مصروف'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setD(()=>type=v!)),
-    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{if(code.text.isNotEmpty&&name.text.isNotEmpty){await AppDb.instance.addAccount(code.text,name.text,type);if(ctx.mounted)Navigator.pop(ctx);}},child:const Text('حفظ'))])));
+    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{if(code.text.isNotEmpty&&name.text.isNotEmpty){await AppDb.instance.addAccount(code.text,name.text,type);if(ctx.mounted)Navigator.pop(ctx);}},child:const Text('إضافة'))])));
     await load();
   }
   Future<void> addCurrency() async {
     final code=TextEditingController(),name=TextEditingController(),rate=TextEditingController(text:'1');
-    await showDialog(context:context,builder:(ctx)=>AlertDialog(title:const Text('إضافة عملة'),content:Column(mainAxisSize:MainAxisSize.min,children:[
-      TextField(controller:code,decoration:const InputDecoration(labelText:'رمز العملة')),
-      TextField(controller:name,decoration:const InputDecoration(labelText:'اسم العملة')),
-      TextField(controller:rate,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعرها مقابل العملة الأساسية')),
-    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{final r=double.tryParse(rate.text);if(code.text.isNotEmpty&&name.text.isNotEmpty&&r!=null&&r>0){await AppDb.instance.addCurrency(code.text,name.text,r);if(ctx.mounted)Navigator.pop(ctx);}},child:const Text('حفظ'))])));
+    await showDialog(
+      context:context,
+      builder:(ctx)=>AlertDialog(
+        title:const Text('إضافة عملة'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(controller:code,decoration:const InputDecoration(labelText:'رمز العملة')),
+          TextField(controller:name,decoration:const InputDecoration(labelText:'اسم العملة')),
+          TextField(controller:rate,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعرها مقابل العملة الأساسية')),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+          FilledButton(onPressed:()async{
+            final r=double.tryParse(rate.text);
+            if(code.text.isNotEmpty&&name.text.isNotEmpty&&r!=null&&r>0){
+              await AppDb.instance.addCurrency(code.text,name.text,r);
+              if(ctx.mounted) Navigator.pop(ctx);
+            }
+          },child:const Text('إضافة')),
+        ],
+      ),
+    );
     await load();
   }
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
@@ -98,7 +114,7 @@ class _AccountsPageState extends State<AccountsPage>{
     const Divider(height:28),
     Row(children:[const Expanded(child:Text('العملات وأسعار الصرف',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),IconButton(onPressed:addCurrency,icon:const Icon(Icons.add_circle))]),
     ...currencies.map((c)=>ListTile(leading:const Icon(Icons.currency_exchange),title:Text('${c['code']} - ${c['name']}'),trailing:Text('${c['rate_to_base']}'))),
-    const Padding(padding:EdgeInsets.only(top:8),child:Text('ملاحظة: العملة الأساسية الحالية YER، وسعر الصرف يعبّر عن عدد وحدات العملة الأساسية لكل وحدة من العملة الأجنبية.',style:TextStyle(fontSize:12,color:Colors.grey))),
+    const Padding(padding:EdgeInsets.only(top:8),child:Text('ملاحظة: العملة الأساسية الحالية YER، وسعر الصرف يعبّر عن عدد وحدات العملة الأساسية لكل وحدة من العملة المحددة.',style:TextStyle(fontSize:12,color:Colors.grey))),
   ]);
 }
 
@@ -110,7 +126,7 @@ class _VouchersPageState extends State<VouchersPage>{
   Future<void> create() async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>const NewVoucherPage()));await load();}
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(12),children:[
     Row(children:[const Expanded(child:Text('القيود اليومية',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold))),FilledButton.icon(onPressed:create,icon:const Icon(Icons.add),label:const Text('قيد جديد'))]),
-    ...rows.map((e)=>Card(child:ListTile(leading:const Icon(Icons.receipt_long),title:Text('${e['description']}'),subtitle:Text('قيد رقم ${e['id']} • ${e['entry_date']}'),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(_n(e['debit_total'])),const Text('مدين/دائن',style:TextStyle(fontSize:10))])))),
+    ...rows.map((e)=>Card(child:ListTile(leading:const Icon(Icons.receipt_long),title:Text('${e['description']}'),subtitle:Text('قيد رقم ${e['id']} • ${e['entry_date']}'),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(_n(e['debit_total'])),const Text('قيمة القيد',style:TextStyle(fontSize:10))]))),
     if(rows.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('لا توجد قيود'))),
   ]);
 }
@@ -124,13 +140,13 @@ class _NewVoucherPageState extends State<NewVoucherPage>{
   Future<void> load() async {accounts=await AppDb.instance.accounts();currencies=await AppDb.instance.currencies();if(mounted)setState((){if(accounts.length>=2){debit=accounts[0]['id'] as int;credit=accounts[1]['id'] as int;}if(currencies.isNotEmpty){currency=currencies.first['code'] as String;rate=(currencies.first['rate_to_base'] as num).toDouble();}});}
   Future<void> save() async {
     final value=double.tryParse(amount.text);
-    if(desc.text.trim().isEmpty||value==null||value<=0||debit==null||credit==null||debit==credit){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أكمل البيانات واختر حسابين مختلفين')));return;}
+    if(desc.text.trim().isEmpty||value==null||value<=0||debit==null||credit==null||debit==credit){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أكمل البيانات وتأكد أن الحسابين مختلفان')));return;}
     setState(()=>busy=true);
     try{await AppDb.instance.addVoucher(date:DateTime.now().toIso8601String().substring(0,10),description:desc.text.trim(),currency:currency,amount:value,rate:rate,debitAccount:debit!,creditAccount:credit!,reference:reference.text.trim());if(mounted)Navigator.pop(context);}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الحفظ: $e')));}
     if(mounted)setState(()=>busy=false);
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إنشاء قيد يومية')),body:accounts.length<2?const Center(child:Text('أضف حسابين على الأقل أولاً')):ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إنشاء قيد يومية')),body:accounts.length<2?const Center(child:Text('أضف حسابين على الأقل قبل إنشاء القيود')):ListView(padding:const EdgeInsets.all(16),children:[
     TextField(controller:desc,decoration:const InputDecoration(labelText:'بيان القيد')),
     TextField(controller:reference,decoration:const InputDecoration(labelText:'رقم مرجعي (اختياري)')),
     TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ')),
@@ -162,7 +178,6 @@ class _ReportsPageState extends State<ReportsPage>{
   ]);
 }
 
-
 class SettingsPage extends StatefulWidget {const SettingsPage({super.key});@override State<SettingsPage> createState()=>_SettingsPageState();}
 class _SettingsPageState extends State<SettingsPage>{
   bool busy=false;
@@ -179,14 +194,13 @@ class _SettingsPageState extends State<SettingsPage>{
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
     const Text('الإعدادات والأدوات',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
     const SizedBox(height:12),
-    Card(child:ListTile(leading:const Icon(Icons.backup),title:const Text('إنشاء نسخة احتياطية'),subtitle:const Text('نسخ قاعدة البيانات المحلية ومشاركتها أو حفظها'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(true))),
-    Card(child:ListTile(leading:const Icon(Icons.table_view),title:const Text('تصدير ميزان المراجعة CSV'),subtitle:const Text('ملف يمكن فتحه في Excel وبرامج الجداول'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(false))),
+    Card(child:ListTile(leading:const Icon(Icons.backup),title:const Text('إنشاء نسخة احتياطية'),subtitle:const Text('نسخ قاعدة البيانات المحلية ومشاركتها كملف آمن'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(true))),
+    Card(child:ListTile(leading:const Icon(Icons.table_view),title:const Text('تصدير ميزان المراجعة CSV'),subtitle:const Text('ملف يمكن فتحه في Excel وبرامج المحاسبة'),trailing:const Icon(Icons.chevron_left),onTap:busy?null:()=>runTask(false))),
     if(busy)const Padding(padding:EdgeInsets.all(20),child:Center(child:CircularProgressIndicator())),
     const SizedBox(height:20),
     const Text('معلومات النسخة',style:TextStyle(fontWeight:FontWeight.bold)),
     const Text('الإصدار 0.2.0 • قاعدة بيانات محلية • العمل دون إنترنت'),
     const SizedBox(height:12),
-    const Text('تنبيه: احتفظ بنسخ احتياطية في مكان آمن. هذه نسخة تطويرية أولية ويجب اختبارها ومراجعتها قبل استخدامها في الحسابات الرسمية.',style:TextStyle(color:Colors.grey)),
+    const Text('تنبيه: احتفظ بنسخ احتياطية في مكان آمن. هذه نسخة تطويرية أولية ويجب اختبارها ومراجعتها قبل الاستخدام المهني.',style:TextStyle(color:Colors.grey)),
   ]);
 }
-

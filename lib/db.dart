@@ -15,12 +15,10 @@ class AppDb {
       await _seed(d);
     }, onUpgrade: (d, oldV, newV) async {
       if (oldV < 2) {
-        // Version 1 was an early prototype. Preserve it as a legacy snapshot
-        // and create the accounting tables without deleting the old records.
         await d.execute('CREATE TABLE IF NOT EXISTS currencies(code TEXT PRIMARY KEY,name TEXT NOT NULL,rate_to_base REAL NOT NULL DEFAULT 1)');
         await d.execute('CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT NOT NULL UNIQUE,name TEXT NOT NULL,type TEXT NOT NULL,parent_id INTEGER,active INTEGER NOT NULL DEFAULT 1)');
         await d.execute('CREATE TABLE IF NOT EXISTS journal_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_date TEXT NOT NULL,description TEXT NOT NULL,reference TEXT,created_at TEXT NOT NULL)');
-        await d.execute('CREATE TABLE IF NOT EXISTS journal_lines(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_id INTEGER NOT NULL,account_id INTEGER NOT NULL,currency_code TEXT NOT NULL,amount REAL NOT NULL,exchange_rate REAL NOT NULL,base_debit REAL NOT NULL DEFAULT 0,base_credit REAL NOT NULL DEFAULT 0,FOREIGN KEY(entry_id) REFERENCES journal_entries(id),FOREIGN KEY(account_id) REFERENCES accounts(id),FOREIGN KEY(currency_code) REFERENCES currencies(code))');
+        await d.execute('CREATE TABLE IF NOT EXISTS journal_lines(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_id INTEGER NOT NULL,account_id INTEGER NOT NULL,currency_code TEXT NOT NULL,amount REAL NOT NULL,exchange_rate REAL NOT NULL,base_debit REAL NOT NULL,base_credit REAL NOT NULL)');
         await _seed(d);
       }
     }, onConfigure: (d) async {
@@ -32,7 +30,7 @@ class AppDb {
     await d.execute('CREATE TABLE currencies(code TEXT PRIMARY KEY,name TEXT NOT NULL,rate_to_base REAL NOT NULL DEFAULT 1)');
     await d.execute('CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT NOT NULL UNIQUE,name TEXT NOT NULL,type TEXT NOT NULL,parent_id INTEGER,active INTEGER NOT NULL DEFAULT 1)');
     await d.execute('CREATE TABLE journal_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_date TEXT NOT NULL,description TEXT NOT NULL,reference TEXT,created_at TEXT NOT NULL)');
-    await d.execute('CREATE TABLE journal_lines(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_id INTEGER NOT NULL,account_id INTEGER NOT NULL,currency_code TEXT NOT NULL,amount REAL NOT NULL,exchange_rate REAL NOT NULL,base_debit REAL NOT NULL DEFAULT 0,base_credit REAL NOT NULL DEFAULT 0,FOREIGN KEY(entry_id) REFERENCES journal_entries(id),FOREIGN KEY(account_id) REFERENCES accounts(id),FOREIGN KEY(currency_code) REFERENCES currencies(code))');
+    await d.execute('CREATE TABLE journal_lines(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_id INTEGER NOT NULL,account_id INTEGER NOT NULL,currency_code TEXT NOT NULL,amount REAL NOT NULL,exchange_rate REAL NOT NULL,base_debit REAL NOT NULL,base_credit REAL NOT NULL)');
   }
 
   Future<void> _seed(DatabaseExecutor d) async {
@@ -67,8 +65,6 @@ class AppDb {
     await db.insert('accounts', {'code':code,'name':name,'type':type});
   }
 
-  // Creates a balanced two-sided journal entry. Exchange rate is units of
-  // base currency for one unit of the selected transaction currency.
   Future<void> addVoucher({
     required String date,
     required String description,
@@ -121,7 +117,7 @@ class AppDb {
     final dir = await getApplicationDocumentsDirectory();
     final source = await getDatabasesPath();
     final from = File(join(source,'smart_accounting.db'));
-    final target = File(join(dir,'smart_accounting_backup_${DateTime.now().millisecondsSinceEpoch}.db'));
+    final target = File(join(dir.path,'smart_accounting_backup_${DateTime.now().millisecondsSinceEpoch}.db'));
     await from.copy(target.path);
     return target.path;
   }
@@ -129,13 +125,13 @@ class AppDb {
   Future<String> exportTrialBalanceCsv() async {
     final rows = await trialBalance();
     final dir = await getApplicationDocumentsDirectory();
-    final file = File(join(dir,'trial_balance_${DateTime.now().millisecondsSinceEpoch}.csv'));
-    final buffer = StringBuffer('Code,Account,Type,Debit_Base,Credit_Base\\n');
+    final file = File(join(dir.path,'trial_balance_${DateTime.now().millisecondsSinceEpoch}.csv'));
+    final buffer = StringBuffer('Code,Account,Type,Debit_Base,Credit_Base\n');
     for (final r in rows) {
       final name = (r['name'] ?? '').toString().replaceAll('"','""');
       buffer.writeln('${r['code']},"$name",${r['type']},${r['debit']},${r['credit']}');
     }
-    await file.writeAsString('\\uFEFF${buffer.toString()}');
+    await file.writeAsString('\uFEFF${buffer.toString()}');
     return file.path;
   }
 }
