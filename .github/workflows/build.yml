@@ -1,0 +1,59 @@
+name: Build Smart Accounting APK and Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android platform files
+        run: flutter create --platforms=android .
+      - name: Get packages
+        run: flutter pub get
+      - name: Build APK
+        run: flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartAccounting-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-desktop:
+    name: Build Windows desktop app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Windows platform files
+        run: flutter create --platforms=windows .
+      - name: Get packages
+        run: flutter pub get
+      - name: Build Windows release
+        run: flutter build windows --release
+      - name: Package Windows files
+        shell: pwsh
+        run: Compress-Archive -Path "build\\windows\\x64\\runner\\Release\\*" -DestinationPath "SmartAccounting-Windows-Release.zip" -Force
+      - name: Upload Windows release
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartAccounting-Windows-Release
+          path: SmartAccounting-Windows-Release.zip
+          if-no-files-found: error
+          retention-days: 14
